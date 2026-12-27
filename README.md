@@ -2,7 +2,7 @@
 
 A multimodal AI web app that analyzes photos of your meals, fridge, or desk setup—either roasting them like a ruthless critic or generating a 5-minute recipe from visible ingredients.
 
-**Live Demo:** https://your-vercel-link.vercel.app
+**Live Demo:** https://rate-my-plate-lime.vercel.app
 
 ## Features
 - **AI Vision Analysis:** Upload an image or snap a photo directly from your phone camera (`capture="environment"`)
