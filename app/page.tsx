@@ -212,8 +212,31 @@ export default function Home() {
   }
 
   return (
-    <main className="min-h-screen bg-zinc-950 text-white flex justify-center p-6">
-      <div className="w-full max-w-md space-y-5">
+    <main className="relative min-h-screen bg-zinc-950 text-white flex items-center justify-center p-6 overflow-hidden">
+      {/* Subtle Background Grid */}
+      <div
+        className="pointer-events-none absolute inset-0 opacity-20"
+        style={{
+          backgroundImage:
+            "radial-gradient(circle at 1px 1px, #52525b 1px, transparent 0)",
+          backgroundSize: "28px 28px",
+        }}
+      />
+
+      {/* Animated Glowing Orbs (color shifts with mode) */}
+      <div
+        className={`pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full blur-3xl opacity-30 animate-blob transition-colors duration-700 ${
+          mode === "roast" ? "bg-rose-600" : "bg-emerald-500"
+        }`}
+      />
+      <div
+        className={`pointer-events-none absolute -bottom-24 -right-24 w-96 h-96 rounded-full blur-3xl opacity-25 animate-blob animation-delay-4000 transition-colors duration-700 ${
+          mode === "roast" ? "bg-orange-500" : "bg-teal-400"
+        }`}
+      />
+
+      {/* Glassmorphism Card */}
+      <div className="relative z-10 w-full max-w-md space-y-5 bg-zinc-900/60 backdrop-blur-xl p-6 rounded-2xl border border-zinc-800/80 shadow-2xl">
         <h1 className="text-2xl font-bold">Rate My Plate 📸</h1>
 
         {/* Mode Toggle */}
