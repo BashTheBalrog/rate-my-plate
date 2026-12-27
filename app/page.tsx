@@ -1,5 +1,5 @@
 "use client";
-import { useState, useRef, ChangeEvent } from "react";
+import { useState, useRef, useEffect, ChangeEvent } from "react";
 
 export default function Home() {
   const [file, setFile] = useState<File | null>(null);
@@ -12,10 +12,80 @@ export default function Home() {
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
+  // Live Camera state & refs
+  const [cameraOpen, setCameraOpen] = useState<boolean>(false);
+  const [cameraError, setCameraError] = useState<string>("");
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  // Attach the camera stream once the <video> element mounts
+  useEffect(() => {
+    if (cameraOpen && videoRef.current && streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+    }
+  }, [cameraOpen]);
+
+  // Turn off webcam if user leaves the page
+  useEffect(() => {
+    return () => stopCamera();
+  }, []);
+
+  async function startCamera() {
+    setCameraError("");
+    stopSpeaking();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment" },
+        audio: false,
+      });
+      streamRef.current = stream;
+      setCameraOpen(true);
+    } catch {
+      setCameraError("Camera access denied or no webcam found.");
+    }
+  }
+
+  function stopCamera() {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    setCameraOpen(false);
+  }
+
+  function takeSnapshot() {
+    const video = videoRef.current;
+    if (!video) return;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) return;
+        const snappedFile = new File([blob], `snap-${Date.now()}.jpg`, {
+          type: "image/jpeg",
+        });
+        setFile(snappedFile);
+        setPreview(URL.createObjectURL(snappedFile));
+        setResult("");
+        stopCamera();
+      },
+      "image/jpeg",
+      0.9
+    );
+  }
+
   function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
     const selected = e.target.files?.[0];
     if (!selected) return;
     stopSpeaking();
+    stopCamera();
     setFile(selected);
     setPreview(URL.createObjectURL(selected));
     setResult("");
@@ -82,11 +152,9 @@ export default function Home() {
     canvas.width = 1080;
     canvas.height = 1350;
 
-    // Background
     ctx.fillStyle = "#09090b";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Header
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 46px sans-serif";
     ctx.fillText(mode === "roast" ? "🔥 RATE MY PLATE" : "🍳 5-MIN RECIPE", 60, 95);
@@ -94,7 +162,6 @@ export default function Home() {
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = () => {
-      // Draw uploaded image (centered crop inside 960x560 box)
       const boxX = 60, boxY = 130, boxW = 960, boxH = 540;
       const scale = Math.max(boxW / img.width, boxH / img.height);
       const w = img.width * scale;
@@ -107,7 +174,6 @@ export default function Home() {
       ctx.drawImage(img, boxX + (boxW - w) / 2, boxY + (boxH - h) / 2, w, h);
       ctx.restore();
 
-      // Wrap and draw AI text
       ctx.fillStyle = "#e4e4e7";
       ctx.font = "32px sans-serif";
       const maxWidth = 960;
@@ -133,12 +199,10 @@ export default function Home() {
         if (y > 1250) break;
       }
 
-      // Footer
       ctx.fillStyle = "#71717a";
       ctx.font = "24px sans-serif";
       ctx.fillText("Built with Next.js + Gemini Vision", 60, 1300);
 
-      // Trigger download
       const link = document.createElement("a");
       link.download = `rate-my-plate-${Date.now()}.png`;
       link.href = canvas.toDataURL("image/png");
@@ -172,8 +236,36 @@ export default function Home() {
           </button>
         </div>
 
-        {/* Preview Box */}
-        {preview && (
+        {/* Live Camera View */}
+        {cameraOpen && (
+          <div className="space-y-2">
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              className="w-full max-h-72 object-cover rounded-xl border border-zinc-700 bg-black"
+            />
+            <div className="flex gap-2">
+              <button
+                onClick={takeSnapshot}
+                className="flex-1 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-sm font-semibold cursor-pointer"
+              >
+                📸 Capture
+              </button>
+              <button
+                onClick={stopCamera}
+                className="px-4 py-2.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-sm font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+
+        {cameraError && <p className="text-xs text-rose-400">{cameraError}</p>}
+
+        {/* Preview Box (hidden while camera is open) */}
+        {!cameraOpen && preview && (
           <img
             src={preview}
             alt="Preview"
@@ -183,16 +275,12 @@ export default function Home() {
 
         {/* Camera + Upload Buttons */}
         <div className="flex gap-2">
-          <label className="flex-1 py-3 px-4 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-zinc-600 text-center text-sm font-semibold cursor-pointer">
-            📷 Snap Photo
-            <input
-              type="file"
-              accept="image/*"
-              capture="environment"
-              onChange={handleFileChange}
-              className="hidden"
-            />
-          </label>
+          <button
+            onClick={cameraOpen ? stopCamera : startCamera}
+            className="flex-1 py-3 px-4 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-zinc-600 text-center text-sm font-semibold cursor-pointer"
+          >
+            {cameraOpen ? "✖ Close Camera" : "📷 Live Camera"}
+          </button>
           <label className="flex-1 py-3 px-4 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-zinc-600 text-center text-sm font-semibold cursor-pointer">
             🖼️ Upload Image
             <input
